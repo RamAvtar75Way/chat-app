@@ -1,9 +1,9 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../models/user_model.dart';
@@ -12,6 +12,7 @@ import '../../services/chat_service.dart';
 import '../../services/user_service.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/message_bubble.dart';
+import '../../widgets/user_avatar.dart';
 import '../../core/constants.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -94,7 +95,12 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _sendImage() async {
     final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    final pickedFile = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 50,
+      maxWidth: 800,
+      maxHeight: 800,
+    );
 
     if (pickedFile != null) {
       setState(() {
@@ -102,18 +108,12 @@ class _ChatScreenState extends State<ChatScreen> {
       });
 
       try {
-        File file = File(pickedFile.path);
+        final file = File(pickedFile.path);
         final currentUser = Provider.of<AuthProvider>(context, listen: false).user!;
         
-        String fileName = DateTime.now().millisecondsSinceEpoch.toString();
-        Reference ref = FirebaseStorage.instance
-            .ref()
-            .child('chat_images')
-            .child(widget.roomId)
-            .child(fileName);
-            
-        await ref.putFile(file);
-        String imageUrl = await ref.getDownloadURL();
+        // Convert to Base64
+        final bytes = await file.readAsBytes();
+        String imageUrl = base64Encode(bytes);
 
         final message = MessageModel(
           senderId: currentUser.uid,
@@ -166,13 +166,9 @@ class _ChatScreenState extends State<ChatScreen> {
             final user = snapshot.data ?? widget.otherUser;
             return Row(
               children: [
-                CircleAvatar(
-                  backgroundImage: user.photoUrl != null
-                      ? NetworkImage(user.photoUrl!)
-                      : null,
-                  child: user.photoUrl == null
-                      ? Text(user.name[0].toUpperCase())
-                      : null,
+                UserAvatar(
+                  photoUrl: user.photoUrl,
+                  userName: user.name,
                 ),
                 const SizedBox(width: 10),
                 Column(

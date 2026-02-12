@@ -35,6 +35,16 @@ class UserService {
     });
   }
 
+  Stream<List<UserModel>> getRecentUsers() {
+    return _firestore
+        .collection('users')
+        .limit(20)
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs.map((doc) => UserModel.fromMap(doc.data())).toList();
+    });
+  }
+
   Stream<UserModel?> getUserStream(String uid) {
     return _firestore.collection('users').doc(uid).snapshots().map((snapshot) {
       if (snapshot.exists) {

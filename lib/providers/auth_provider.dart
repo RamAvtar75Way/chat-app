@@ -68,7 +68,11 @@ class AuthProvider with ChangeNotifier {
 
   Future<void> signOut() async {
     if (_user != null) {
-      await _userService.updateUserStatus(_user!.uid, false);
+      try {
+        await _userService.updateUserStatus(_user!.uid, false);
+      } catch (e) {
+        debugPrint('Error updating user status: $e');
+      }
     }
     await _authService.signOut();
   }

@@ -10,7 +10,9 @@ import '../../models/user_model.dart';
 import '../chat/chat_screen.dart';
 import '../search/user_search_screen.dart';
 import '../auth/login_screen.dart';
+import '../profile/profile_screen.dart';
 import '../../core/constants.dart';
+import '../../widgets/user_avatar.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -39,17 +41,26 @@ class _ChatListScreenState extends State<ChatListScreen> {
               );
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              await Provider.of<AuthProvider>(context, listen: false).signOut();
-              if (mounted) {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  (route) => false,
-                );
-              }
+          GestureDetector(
+            onTap: () {
+               Navigator.of(context).push(
+                 MaterialPageRoute(builder: (_) => const ProfileScreen()),
+               );
             },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: FutureBuilder<UserModel?>(
+                future: _userService.getUser(currentUser?.uid ?? ''),
+                builder: (context, snapshot) {
+                   final user = snapshot.data;
+                   return UserAvatar(
+                     photoUrl: user?.photoUrl,
+                     userName: user?.name ?? '?',
+                     radius: 18,
+                   );
+                },
+              ),
+            ),
           ),
         ],
       ),
@@ -82,13 +93,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   final otherUser = userSnapshot.data!;
 
                   return ListTile(
-                    leading: CircleAvatar(
-                      backgroundImage: otherUser.photoUrl != null
-                          ? NetworkImage(otherUser.photoUrl!)
-                          : null,
-                      child: otherUser.photoUrl == null
-                          ? Text(otherUser.name[0].toUpperCase())
-                          : null,
+                    leading: UserAvatar(
+                      photoUrl: otherUser.photoUrl,
+                      userName: otherUser.name,
                     ),
                     title: Text(otherUser.name),
                     subtitle: Text(

@@ -1,4 +1,4 @@
-
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/message_model.dart';
@@ -36,22 +36,30 @@ class MessageBubble extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            if (message.type == 'image')
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  message.imageUrl,
-                  fit: BoxFit.cover,
-                  loadingBuilder: (context, child, loadingProgress) {
-                    if (loadingProgress == null) return child;
-                    return const SizedBox(
-                      width: 150,
-                      height: 150,
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  },
-                ),
-              )
+              if (message.type == 'image')
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: message.imageUrl.startsWith('http') 
+                    ? Image.network(
+                        message.imageUrl,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return const SizedBox(
+                            width: 150,
+                            height: 150,
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        },
+                      )
+                    : Image.memory(
+                        base64Decode(message.imageUrl),
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Icon(Icons.broken_image, size: 50, color: Colors.grey);
+                        },
+                      ),
+                )
             else
               Text(
                 message.text,

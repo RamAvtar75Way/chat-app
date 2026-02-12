@@ -1,9 +1,10 @@
 
 import 'dart:io';
+import 'dart:convert';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import '../../providers/auth_provider.dart';
 import '../../models/user_model.dart';
 import '../../services/user_service.dart';
@@ -32,7 +33,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
   Future<void> _pickImage() async {
-    final pickedFile = await ImagePicker().pickImage(source: ImageSource.gallery);
+    final pickedFile = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 50, // Compress image
+      maxWidth: 512,    // Limit dimensions
+      maxHeight: 512,
+    );
     if (pickedFile != null) {
       setState(() {
         _imageFile = File(pickedFile.path);
@@ -42,26 +48,31 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_imageFile == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please upload a profile photo')),
-      );
-      return;
-    }
+    
+    // Allow saving without image if user wants
+    // if (_imageFile == null) {
+    //   ScaffoldMessenger.of(context).showSnackBar(
+    //     const SnackBar(content: Text('Please upload a profile photo')),
+    //   );
+    //   return;
+    // }
 
     setState(() => _isLoading = true);
+    debugPrint('Starting profile save...');
 
     try {
       final user = Provider.of<AuthProvider>(context, listen: false).user;
       if (user == null) throw Exception('No user found');
+      debugPrint('User found: ${user.uid}');
 
-      // Upload image
-      final ref = FirebaseStorage.instance
-          .ref()
-          .child('profile_photos')
-          .child('${user.uid}.jpg');
-      await ref.putFile(_imageFile!);
-      final imageUrl = await ref.getDownloadURL();
+      // Convert image to Base64 if selected
+      String? imageUrl;
+      if (_imageFile != null) {
+        debugPrint('Encoding image...');
+        final bytes = await _imageFile!.readAsBytes();
+        imageUrl = base64Encode(bytes);
+        debugPrint('Image encoded. Length: ${imageUrl.length}');
+      }
 
       // Save user data
       final userModel = UserModel(
@@ -74,14 +85,31 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         lastSeen: DateTime.now(),
       );
 
-      await _userService.saveUser(userModel);
+      debugPrint('Saving user to Firestore...');
+      try {
+        await _userService.saveUser(userModel).timeout(const Duration(seconds: 5));
+        debugPrint('User saved successfully.');
+      } catch (e) {
+        if (e is TimeoutException) {
+          debugPrint('Firestore write timed out. Proceeding optimistically.');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Network slow. Saving profile in background...')),
+            );
+          }
+        } else {
+          rethrow;
+        }
+      }
 
       if (mounted) {
+        debugPrint('Navigating to ChatListScreen...');
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const ChatListScreen()),
         );
       }
     } catch (e) {
+        debugPrint('Error saving profile: $e');
         if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text('Error saving profile: $e')),
